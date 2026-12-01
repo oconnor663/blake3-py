@@ -224,7 +224,11 @@ struct Blake3Class {
     // Hasher. This means that users will never see exceptions about mutable
     // borrowing, and the PyO3 docs mention that they want to push the ecosystem
     // in this direction. See: https://pyo3.rs/main/class.html#frozen-classes-opting-out-of-interior-mutability
-    rust_hasher: Mutex<upstream_blake3::Hasher>,
+    //
+    // The Hasher is boxed because it requires 64-byte alignment, and PyO3
+    // stores pyclass fields in memory from the Python allocator, which only
+    // guarantees 8 or 16 bytes. Box allocates with the Hasher's alignment.
+    rust_hasher: Mutex<Box<upstream_blake3::Hasher>>,
     threading_mode: ThreadingMode,
 }
 
@@ -348,7 +352,7 @@ impl Blake3Class {
         }
 
         Ok(Blake3Class {
-            rust_hasher: Mutex::new(rust_hasher),
+            rust_hasher: Mutex::new(Box::new(rust_hasher)),
             threading_mode,
         })
     }
@@ -374,7 +378,7 @@ impl Blake3Class {
         let update_closure = || {
             let mut hasher_guard = self_.rust_hasher.lock().unwrap();
             // The guard itself isn't `Send`, but `&mut Hasher` is.
-            let hasher = &mut *hasher_guard;
+            let hasher = &mut **hasher_guard;
             match &self_.threading_mode {
                 ThreadingMode::Single => {
                     hasher.update(data_slice);
