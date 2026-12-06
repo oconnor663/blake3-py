@@ -225,9 +225,11 @@ struct Blake3Class {
     // borrowing, and the PyO3 docs mention that they want to push the ecosystem
     // in this direction. See: https://pyo3.rs/main/class.html#frozen-classes-opting-out-of-interior-mutability
     //
-    // The Hasher is boxed because it requires 64-byte alignment, and PyO3
-    // stores pyclass fields in memory from the Python allocator, which only
-    // guarantees 8 or 16 bytes. Box allocates with the Hasher's alignment.
+    // XXX: `Hasher` is currently 64-byte aligned, but PyO3 moves this struct
+    // into a CPython allocation, which is generally 8- or 16-byte aligned
+    // (https://github.com/PyO3/pyo3/issues/5714). This is unsound, and it has
+    // caused crashes on our 32-bit CI runners. Boxing the `Hasher` is a
+    // workaround, and it may eventually be required by PyO3.
     rust_hasher: Mutex<Box<upstream_blake3::Hasher>>,
     threading_mode: ThreadingMode,
 }
