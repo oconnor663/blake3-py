@@ -113,7 +113,7 @@ jobs:
         subject-path: dist/*
 
     - name: Upload release assets
-      uses: softprops/action-gh-release@v3.0.5
+      uses: softprops/action-gh-release@v3.1.1
       with:
         files: dist/*
 
